@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Memory Game 5x6</title>
+<style>
+body{
+    font-family: Arial;
+    text-align:center;
+    background:#1e272e;
+    color:white;
+}
+
+.board{
+    display:grid;
+    grid-template-columns:repeat(6,90px);
+    gap:10px;
+    justify-content:center;
+    margin-top:20px;
+}
+
+.card{
+    width:90px;
+    height:110px;
+    background:#485460;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:26px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.flipped{
+    background:white;
+    color:black;
+}
+
+.matched-p1{
+    background:#05c46b;
+    color:white;
+}
+
+.matched-p2{
+    background:#ff3f34;
+    color:white;
+}
+
+button, select{
+    margin:5px;
+    padding:6px 12px;
+    border:none;
+    border-radius:5px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.info{
+    margin-top:15px;
+    font-size:18px;
+}
+
+.turn-p1{
+    color:#05c46b;
+    font-weight:bold;
+}
+
+.turn-p2{
+    color:#ff3f34;
+    font-weight:bold;
+}
+</style>
+</head>
+<body>
+
+<h1>Memory Game 5x6</h1>
+
+<div>
+    <button onclick="startGame()">Chơi / Restart</button>
+    <button onclick="setMode('ai')">Player vs AI</button>
+    <button onclick="setMode('pvp')">Player vs Player</button>
+
+    <select onchange="setDifficulty(this.value)">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+    </select>
+</div>
+
+<div class="info">
+    <div id="turnMessage">Chưa bắt đầu</div>
+    <div>Player 1: <span id="p1">0</span></div>
+    <div id="p2Label">AI: <span id="p2">0</span></div>
+</div>
+
+<div class="board" id="board"></div>
+
+<script>
+const board = document.getElementById("board");
+const turnMessage = document.getElementById("turnMessage");
+let p1Display = document.getElementById("p1");
+let p2Display = document.getElementById("p2");
+const p2Label = document.getElementById("p2Label");
+
+let cards=[];
+let flipped=[];
+let lockBoard=true;
+let gameStarted=false;
+
+let mode="ai";
+let difficulty="medium";
+let currentPlayer=1;
+
+let score1=0;
+let score2=0;
+let memory={};
+
+function updateTurnUI(){
+    if(currentPlayer===1){
+        turnMessage.textContent="🎮 Đến lượt Player 1";
+        turnMessage.className="turn-p1";
+    }else{
+        if(mode==="ai")
+            turnMessage.textContent="🤖 Đến lượt AI";
+        else
+            turnMessage.textContent="👥 Đến lượt Player 2";
+
+        turnMessage.className="turn-p2";
+    }
+}
+
+function setMode(m){
+    mode=m;
+    if(mode==="ai")
+        p2Label.innerHTML='AI: <span id="p2">0</span>';
+    else
+        p2Label.innerHTML='Player 2: <span id="p2">0</span>';
+
+    p2Display=document.getElementById("p2");
+}
+
+function setDifficulty(d){
+    difficulty=d;
+}
+
+function startGame(){
+    initGame();
+    gameStarted=true;
+    lockBoard=false;
+    updateTurnUI();
+}
+
+function initGame(){
+    let values=[];
+    for(let i=1;i<=15;i++){
+        values.push(i);
+        values.push(i);
+    }
+
+    values.sort(()=>Math.random()-0.5);
+
+    board.innerHTML="";
+    cards=[];
+    flipped=[];
+    memory={};
+    score1=0;
+    score2=0;
+    currentPlayer=1;
+
+    p1Display.textContent=0;
+    p2Display.textContent=0;
+
+    turnMessage.textContent="🎮 Đến lượt Player 1";
+    turnMessage.className="turn-p1";
+
+    values.forEach((value,index)=>{
+        const card=document.createElement("div");
+        card.classList.add("card");
+        card.dataset.value=value;
+        card.dataset.index=index;
+        card.addEventListener("click",()=>flipCard(card));
+        board.appendChild(card);
+        cards.push(card);
+    });
+}
+
+function isMatched(card){
+    return card.classList.contains("matched-p1") ||
+           card.classList.contains("matched-p2");
+}
+
+function flipCard(card){
+    if(!gameStarted) return;
+    if(lockBoard) return;
+    if(card.classList.contains("flipped")||isMatched(card)) return;
+    if(mode==="ai" && currentPlayer===2) return;
+
+    reveal(card);
+    flipped.push(card);
+
+    if(flipped.length===2) checkMatch();
+}
+
+function reveal(card){
+    card.classList.add("flipped");
+    card.textContent=card.dataset.value;
+
+    if(mode==="ai"){
+        let chance = difficulty==="easy"?0.4:
+                     difficulty==="medium"?0.7:1;
+
+        if(Math.random()<=chance){
+            let val=card.dataset.value;
+            if(!memory[val]) memory[val]=[];
+            if(!memory[val].includes(card.dataset.index))
+                memory[val].push(card.dataset.index);
+        }
+    }
+}
+
+function hide(card){
+    card.classList.remove("flipped");
+    card.textContent="";
+}
+
+function checkMatch(){
+    lockBoard=true;
+    const [c1,c2]=flipped;
+
+    if(c1.dataset.value===c2.dataset.value){
+
+        if(currentPlayer===1){
+            c1.classList.add("matched-p1");
+            c2.classList.add("matched-p1");
+            score1++;
+            p1Display.textContent=score1;
+        }else{
+            c1.classList.add("matched-p2");
+            c2.classList.add("matched-p2");
+            score2++;
+            p2Display.textContent=score2;
+        }
+
+        flipped=[];
+        lockBoard=false;
+        checkEnd();
+
+        if(mode==="ai" && currentPlayer===2)
+            setTimeout(aiTurn,800);
+
+    }else{
+        setTimeout(()=>{
+            hide(c1);
+            hide(c2);
+            flipped=[];
+            currentPlayer=currentPlayer===1?2:1;
+            updateTurnUI();
+            lockBoard=false;
+
+            if(mode==="ai" && currentPlayer===2)
+                setTimeout(aiTurn,800);
+
+        },1000);
+    }
+}
+
+function aiTurn(){
+    if(mode!=="ai"||currentPlayer!==2) return;
+
+    let available=cards.filter(c=>!isMatched(c)&&!c.classList.contains("flipped"));
+    if(available.length<2) return;
+
+    for(let val in memory){
+        let arr=memory[val].filter(i=>{
+            let c=cards[i];
+            return !isMatched(c);
+        });
+
+        if(arr.length===2){
+            let c1=cards[arr[0]];
+            let c2=cards[arr[1]];
+            reveal(c1);
+            reveal(c2);
+            flipped=[c1,c2];
+            setTimeout(checkMatch,800);
+            return;
+        }
+    }
+
+    let c1=available[Math.floor(Math.random()*available.length)];
+    reveal(c1);
+
+    available=available.filter(c=>c!==c1);
+    let c2=available[Math.floor(Math.random()*available.length)];
+    reveal(c2);
+
+    flipped=[c1,c2];
+    setTimeout(checkMatch,800);
+}
+
+function checkEnd(){
+    if(score1+score2===15){
+        lockBoard=true;
+        setTimeout(()=>{
+            if(score1>score2)
+                alert("Player 1 thắng!");
+            else if(score2>score1)
+                alert(mode==="ai"?"AI thắng!":"Player 2 thắng!");
+            else
+                alert("Hòa!");
+        },500);
+    }
+}
+</script>
+
+</body>
+</html>
